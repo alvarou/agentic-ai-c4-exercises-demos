@@ -1,16 +1,21 @@
 import pandas as pd
 import numpy as np
 import os
+import re
 import time
+import json
 import dotenv
 import ast
 from sqlalchemy.sql import text
 from datetime import datetime, timedelta
 from typing import Dict, List, Union
 from sqlalchemy import create_engine, Engine
+from smolagents import ToolCallingAgent, OpenAIServerModel, tool
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Create an SQLite database
-db_engine = create_engine("sqlite:///munder_difflin.db")
+db_engine = create_engine(f"sqlite:///{os.path.join(BASE_DIR, 'munder_difflin.db')}")
 
 # List containing the different kinds of papers 
 paper_supplies = [
@@ -168,14 +173,14 @@ def init_database(db_engine: Engine, seed: int = 137) -> Engine:
         # ----------------------------
         # 2. Load and initialize 'quote_requests' table
         # ----------------------------
-        quote_requests_df = pd.read_csv("quote_requests.csv")
+        quote_requests_df = pd.read_csv(os.path.join(BASE_DIR, "quote_requests.csv"))
         quote_requests_df["id"] = range(1, len(quote_requests_df) + 1)
         quote_requests_df.to_sql("quote_requests", db_engine, if_exists="replace", index=False)
 
         # ----------------------------
         # 3. Load and transform 'quotes' table
         # ----------------------------
-        quotes_df = pd.read_csv("quotes.csv")
+        quotes_df = pd.read_csv(os.path.join(BASE_DIR, "quotes.csv"))
         quotes_df["request_id"] = range(1, len(quotes_df) + 1)
         quotes_df["order_date"] = initial_date
 
@@ -590,32 +595,570 @@ def search_quote_history(search_terms: List[str], limit: int = 5) -> List[Dict]:
 
 
 # Set up and load your env parameters and instantiate your model.
+dotenv.load_dotenv()
+
+model = OpenAIServerModel(
+    model_id="gpt-4o-mini",
+    api_key=os.getenv("UDACITY_OPENAI_API_KEY"),
+    api_base="https://openai.vocareum.com/v1",
+)
+
+CATALOG_BY_NAME: Dict[str, Dict] = {item["item_name"]: item for item in paper_supplies}
+
+# Explicit synonym hints for common informal phrasing in customer requests
+ITEM_ALIASES: Dict[str, str] = {
+    "a4 glossy paper": "Glossy paper",
+    "glossy a4 paper": "Glossy paper",
+    "a3 glossy paper": "Glossy paper",
+    "a4 matte paper": "Matte paper",
+    "matte a3 paper": "Matte paper",
+    "a3 matte paper": "Matte paper",
+    "a4 paper": "A4 paper",
+    "a4 white paper": "A4 paper",
+    "a4 white printer paper": "A4 paper",
+    "a4 printer paper": "A4 paper",
+    "a4 size printer paper": "A4 paper",
+    "a4 printing paper": "A4 paper",
+    "a4 recycled paper": "Recycled paper",
+    "a3 paper": "Poster paper",
+    "a3 colored paper": "Colored paper",
+    "a5 colored paper": "Colored paper",
+    "standard printer paper": "Standard copy paper",
+    "standard printing paper": "Standard copy paper",
+    "white printer paper": "Standard copy paper",
+    "printer paper": "Standard copy paper",
+    "heavy cardstock": "Cardstock",
+    "heavyweight cardstock": "250 gsm cardstock",
+    "recycled cardstock": "Cardstock",
+    "colorful cardstock": "Cardstock",
+    "poster board": "Large poster paper (24x36 inches)",
+    "poster boards": "Large poster paper (24x36 inches)",
+    "posters": "Poster paper",
+    "colorful poster paper": "Poster paper",
+    "streamers": "Party streamers",
+    "roll of streamers": "Party streamers",
+    "washi tape": "Decorative adhesive tape (washi tape)",
+    "decorative washi tape": "Decorative adhesive tape (washi tape)",
+    "table napkins": "Paper napkins",
+    "kraft paper envelopes": "Envelopes",
+    "100% recycled kraft paper envelopes": "Envelopes",
+}
 
 
-"""Set up tools for your agents to use, these should be methods that combine the database functions above
- and apply criteria to them to ensure that the flow of the system is correct."""
+def _match_catalog_item(query: str) -> Union[Dict, None]:
+    """Match an informal customer item description to an exact paper_supplies entry."""
+    cleaned = re.sub(r"\([^)]*\)", "", query).strip().lower()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+
+    # 1. Exact case-insensitive match
+    for item in paper_supplies:
+        if item["item_name"].lower() == query.strip().lower() or item["item_name"].lower() == cleaned:
+            return item
+
+    # 2. Alias table match
+    for alias, target in ITEM_ALIASES.items():
+        if alias in query.lower() or alias in cleaned:
+            return CATALOG_BY_NAME[target]
+
+    # 3. Token overlap fallback against catalog names (excluding generic words)
+    stop_words = {"paper", "sheets", "sheet", "rolls", "roll", "packs", "pack", "packets", "reams", "ream", "of", "in", "for", "assorted", "colors", "color", "colorful", "white", "biodegradable", "high-quality", "high", "quality", "sturdy"}
+    q_tokens = set(re.findall(r"[a-z0-9]+", cleaned)) - stop_words
+    if not q_tokens:
+        return None
+
+    best_item = None
+    best_score = 0.0
+    for item in paper_supplies:
+        c_tokens = set(re.findall(r"[a-z0-9]+", item["item_name"].lower())) - stop_words
+        if not c_tokens:
+            continue
+        overlap = len(q_tokens & c_tokens)
+        if overlap > 0:
+            score = overlap / max(len(c_tokens), 1)
+            if score > best_score:
+                best_score = score
+                best_item = item
+
+    return best_item if best_score >= 0.5 else None
+
+
+def _ensure_inventory_row(item_name: str) -> None:
+    """Ensure an item exists in the inventory table so generate_financial_report() values it."""
+    existing = pd.read_sql(
+        "SELECT 1 FROM inventory WHERE item_name = :name",
+        db_engine,
+        params={"name": item_name},
+    )
+    if existing.empty and item_name in CATALOG_BY_NAME:
+        item = CATALOG_BY_NAME[item_name]
+        pd.DataFrame([{
+            "item_name": item["item_name"],
+            "category": item["category"],
+            "unit_price": item["unit_price"],
+            "current_stock": 0,
+            "min_stock_level": 50,
+        }]).to_sql("inventory", db_engine, if_exists="append", index=False)
+
+
+def _normalize_date(date_str: str) -> str:
+    """Normalize ISO datetime/date strings to YYYY-MM-DD for consistent SQLite comparisons."""
+    return str(date_str).strip().split("T")[0][:10]
 
 
 # Tools for inventory agent
 
+@tool
+def lookup_catalog_items(item_queries: List[str]) -> str:
+    """
+    Map informal customer item descriptions to exact Munder Difflin catalog item names and unit prices.
+
+    Args:
+        item_queries (List[str]): List of item descriptions from the customer request.
+
+    Returns:
+        str: JSON string mapping each query to matched catalog item details or NOT_IN_CATALOG.
+    """
+    results = []
+    for query in item_queries:
+        matched = _match_catalog_item(query)
+        if matched:
+            results.append({
+                "query": query,
+                "status": "MATCHED",
+                "item_name": matched["item_name"],
+                "category": matched["category"],
+                "unit_price": matched["unit_price"],
+            })
+        else:
+            results.append({
+                "query": query,
+                "status": "NOT_IN_CATALOG",
+                "item_name": None,
+                "reason": "Item is not carried in Munder Difflin's catalog.",
+            })
+    return json.dumps(results, indent=2)
+
+
+@tool
+def check_inventory_status(item_names: List[str], as_of_date: str) -> str:
+    """
+    Check current stock levels and minimum reorder thresholds for exact catalog item names as of a date.
+
+    Args:
+        item_names (List[str]): Exact item names from the Munder Difflin catalog.
+        as_of_date (str): Date in YYYY-MM-DD format.
+
+    Returns:
+        str: JSON string with current_stock, min_stock_level, unit_price, and needs_restock per item.
+    """
+    date_norm = _normalize_date(as_of_date)
+    inv_df = pd.read_sql("SELECT item_name, min_stock_level FROM inventory", db_engine)
+    min_levels = dict(zip(inv_df["item_name"], inv_df["min_stock_level"]))
+
+    statuses = []
+    for name in item_names:
+        if name not in CATALOG_BY_NAME:
+            statuses.append({"item_name": name, "error": "Unknown catalog item"})
+            continue
+        stock_df = get_stock_level(name, date_norm)
+        current_stock = int(stock_df["current_stock"].iloc[0]) if not stock_df.empty else 0
+        min_level = int(min_levels.get(name, 50))
+        statuses.append({
+            "item_name": name,
+            "current_stock": current_stock,
+            "min_stock_level": min_level,
+            "unit_price": CATALOG_BY_NAME[name]["unit_price"],
+            "needs_restock": current_stock < min_level,
+        })
+    return json.dumps(statuses, indent=2)
+
+
+@tool
+def evaluate_and_restock(
+    item_name: str,
+    quantity_needed: int,
+    request_date: str,
+    delivery_deadline: str,
+) -> str:
+    """
+    Evaluate whether an item has enough stock for an order and place a supplier restock order if needed and feasible.
+
+    Args:
+        item_name (str): Exact catalog item name.
+        quantity_needed (int): Units requested by the customer.
+        request_date (str): Request date in YYYY-MM-DD format.
+        delivery_deadline (str): Customer's required delivery date in YYYY-MM-DD format (empty string if none).
+
+    Returns:
+        str: JSON string describing stock availability, any supplier restock placed, and whether the order is fulfillable by the deadline.
+    """
+    if item_name not in CATALOG_BY_NAME:
+        return json.dumps({"item_name": item_name, "fulfillable": False, "reason": "Item not in catalog."})
+
+    req_date = _normalize_date(request_date)
+    deadline = _normalize_date(delivery_deadline) if delivery_deadline else ""
+    unit_price = CATALOG_BY_NAME[item_name]["unit_price"]
+
+    stock_df = get_stock_level(item_name, req_date)
+    current_stock = int(stock_df["current_stock"].iloc[0]) if not stock_df.empty else 0
+
+    inv_df = pd.read_sql(
+        "SELECT min_stock_level FROM inventory WHERE item_name = :name",
+        db_engine,
+        params={"name": item_name},
+    )
+    min_level = int(inv_df["min_stock_level"].iloc[0]) if not inv_df.empty else 50
+
+    if current_stock >= quantity_needed:
+        post_sale_stock = current_stock - quantity_needed
+        restock_note = "In-stock; no restock needed for this order."
+        if post_sale_stock < min_level:
+            topup_qty = (min_level - post_sale_stock) + 100
+            topup_cost = round(topup_qty * unit_price, 2)
+            cash = get_cash_balance(req_date)
+            if cash >= topup_cost:
+                _ensure_inventory_row(item_name)
+                create_transaction(item_name, "stock_orders", topup_qty, topup_cost, req_date)
+                restock_note = f"In-stock; placed proactive replenishment order of {topup_qty} units."
+        return json.dumps({
+            "item_name": item_name,
+            "fulfillable": True,
+            "current_stock": current_stock,
+            "quantity_needed": quantity_needed,
+            "restocked_units": 0,
+            "note": restock_note,
+        })
+
+    # Need supplier restock to cover shortfall
+    shortfall = quantity_needed - current_stock
+    order_qty = shortfall + 100  # Replenish buffer above shortfall
+    est_delivery = get_supplier_delivery_date(req_date, order_qty)
+
+    if deadline and est_delivery > deadline:
+        return json.dumps({
+            "item_name": item_name,
+            "fulfillable": False,
+            "current_stock": current_stock,
+            "quantity_needed": quantity_needed,
+            "estimated_supplier_delivery": est_delivery,
+            "customer_deadline": deadline,
+            "reason": f"Insufficient stock ({current_stock} available, {quantity_needed} needed) and supplier restock would arrive on {est_delivery}, after the {deadline} deadline.",
+        })
+
+    order_cost = round(order_qty * unit_price, 2)
+    cash = get_cash_balance(req_date)
+    if cash < order_cost:
+        return json.dumps({
+            "item_name": item_name,
+            "fulfillable": False,
+            "current_stock": current_stock,
+            "quantity_needed": quantity_needed,
+            "reason": f"Insufficient funds to restock {order_qty} units.",
+        })
+
+    _ensure_inventory_row(item_name)
+    tx_id = create_transaction(item_name, "stock_orders", order_qty, order_cost, req_date)
+    return json.dumps({
+        "item_name": item_name,
+        "fulfillable": True,
+        "current_stock_before": current_stock,
+        "restocked_units": order_qty,
+        "restock_transaction_id": tx_id,
+        "estimated_supplier_delivery": est_delivery,
+        "note": f"Restocked {order_qty} units (arriving {est_delivery}) to fulfill order.",
+    })
+
 
 # Tools for quoting agent
+
+@tool
+def get_historical_quotes(search_terms: List[str]) -> str:
+    """
+    Search historical quotes matching any of the provided keywords for pricing reference.
+
+    Args:
+        search_terms (List[str]): Keywords such as item types, event types, or job roles.
+
+    Returns:
+        str: JSON string of up to 5 valid historical quotes.
+    """
+    matches = search_quote_history(search_terms, limit=5)
+    valid = [m for m in matches if m.get("total_amount", -1) != -1]
+    return json.dumps(valid, indent=2)
+
+
+@tool
+def calculate_quote(items_json: str) -> str:
+    """
+    Calculate an itemized quote with tiered bulk discounts for exact catalog items.
+
+    Args:
+        items_json (str): JSON list of objects with keys 'item_name' (str) and 'quantity' (int).
+
+    Returns:
+        str: JSON string with itemized line totals, subtotal, discount percentage, discount amount, and final total.
+    """
+    try:
+        items = json.loads(items_json)
+    except Exception as e:
+        return json.dumps({"error": f"Invalid items_json: {e}"})
+
+    line_items = []
+    subtotal = 0.0
+    total_units = 0
+
+    for entry in items:
+        name = entry.get("item_name")
+        qty = int(entry.get("quantity", 0))
+        if name not in CATALOG_BY_NAME or qty <= 0:
+            continue
+        unit_price = CATALOG_BY_NAME[name]["unit_price"]
+        line_total = round(qty * unit_price, 2)
+        subtotal += line_total
+        total_units += qty
+        line_items.append({
+            "item_name": name,
+            "quantity": qty,
+            "unit_price": unit_price,
+            "line_total": line_total,
+        })
+
+    if total_units >= 2000 or subtotal >= 500:
+        discount_rate = 0.15
+    elif total_units >= 500 or subtotal >= 100:
+        discount_rate = 0.10
+    elif total_units >= 200 or subtotal >= 50:
+        discount_rate = 0.05
+    else:
+        discount_rate = 0.0
+
+    discount_amount = round(subtotal * discount_rate, 2)
+    final_total = round(subtotal - discount_amount, 2)
+
+    return json.dumps({
+        "line_items": line_items,
+        "total_units": total_units,
+        "subtotal": round(subtotal, 2),
+        "discount_rate": discount_rate,
+        "discount_percent": int(discount_rate * 100),
+        "discount_amount": discount_amount,
+        "final_total": final_total,
+    }, indent=2)
 
 
 # Tools for ordering agent
 
+@tool
+def process_sale(items_json: str, request_date: str, discount_rate: float = 0.0) -> str:
+    """
+    Record customer sales transactions in the database for fulfillable items with sufficient stock.
+
+    Args:
+        items_json (str): JSON list of objects with keys 'item_name' (str) and 'quantity' (int).
+        request_date (str): Sale date in YYYY-MM-DD format.
+        discount_rate (float): Discount fraction between 0.0 and 0.5 applied to the order.
+
+    Returns:
+        str: JSON string listing recorded sales transactions and any skipped items.
+    """
+    try:
+        items = json.loads(items_json)
+    except Exception as e:
+        return json.dumps({"error": f"Invalid items_json: {e}"})
+
+    req_date = _normalize_date(request_date)
+    discount_rate = max(0.0, min(float(discount_rate), 0.5))
+    recorded = []
+    skipped = []
+
+    for entry in items:
+        name = entry.get("item_name")
+        qty = int(entry.get("quantity", 0))
+        if name not in CATALOG_BY_NAME or qty <= 0:
+            skipped.append({"item_name": name, "quantity": qty, "reason": "Invalid item or quantity"})
+            continue
+
+        stock_df = get_stock_level(name, req_date)
+        available = int(stock_df["current_stock"].iloc[0]) if not stock_df.empty else 0
+        if available < qty:
+            skipped.append({
+                "item_name": name,
+                "quantity": qty,
+                "available": available,
+                "reason": "Insufficient stock at sale time",
+            })
+            continue
+
+        unit_price = CATALOG_BY_NAME[name]["unit_price"]
+        line_price = round(qty * unit_price * (1.0 - discount_rate), 2)
+        tx_id = create_transaction(name, "sales", qty, line_price, req_date)
+        recorded.append({
+            "transaction_id": tx_id,
+            "item_name": name,
+            "quantity": qty,
+            "sale_price": line_price,
+            "date": req_date,
+        })
+
+    return json.dumps({
+        "recorded_sales": recorded,
+        "skipped_items": skipped,
+        "total_sale_revenue": round(sum(r["sale_price"] for r in recorded), 2),
+    }, indent=2)
+
 
 # Set up your agents and create an orchestration agent that will manage them.
+
+class InventoryRestockAgent(ToolCallingAgent):
+    """Specialist agent for catalog matching, stock checks, and supplier restocking."""
+
+    def __init__(self, model: OpenAIServerModel):
+        super().__init__(
+            tools=[lookup_catalog_items, check_inventory_status, evaluate_and_restock],
+            model=model,
+            name="inventory_agent",
+            description="Maps requested items to catalog names, checks stock as of request date, and restocks from suppliers if needed and feasible before the deadline.",
+            max_steps=8,
+        )
+
+
+class QuotingAgent(ToolCallingAgent):
+    """Specialist agent for historical quote lookup and bulk-discounted pricing."""
+
+    def __init__(self, model: OpenAIServerModel):
+        super().__init__(
+            tools=[get_historical_quotes, calculate_quote],
+            model=model,
+            name="quoting_agent",
+            description="Looks up historical quotes and calculates itemized quotes with tiered bulk discounts.",
+            max_steps=6,
+        )
+
+
+class FulfillmentAgent(ToolCallingAgent):
+    """Specialist agent for recording confirmed sales transactions."""
+
+    def __init__(self, model: OpenAIServerModel):
+        super().__init__(
+            tools=[process_sale],
+            model=model,
+            name="fulfillment_agent",
+            description="Processes and records sales transactions in the database for fulfillable items.",
+            max_steps=6,
+        )
+
+
+class MunderDifflinOrchestrator(ToolCallingAgent):
+    """Coordinator agent managing inventory, quoting, and fulfillment specialists."""
+
+    def __init__(self, model: OpenAIServerModel):
+        self.inventory_agent = InventoryRestockAgent(model)
+        self.quoting_agent = QuotingAgent(model)
+        self.fulfillment_agent = FulfillmentAgent(model)
+
+        @tool
+        def check_and_prepare_inventory(items_summary: str, request_date: str, delivery_deadline: str) -> str:
+            """
+            Delegate to the inventory specialist to match requested items to the catalog, check stock, and restock if feasible.
+
+            Args:
+                items_summary (str): Natural language list of requested items and quantities.
+                request_date (str): Date of request in YYYY-MM-DD format.
+                delivery_deadline (str): Requested delivery date in YYYY-MM-DD format (or empty string).
+
+            Returns:
+                str: Inventory and restocking assessment for each requested item.
+            """
+            return str(self.inventory_agent.run(
+                f"Request Date: {request_date}\n"
+                f"Delivery Deadline: {delivery_deadline or 'Not specified'}\n"
+                f"Requested Items: {items_summary}\n\n"
+                "Instructions:\n"
+                "1. Call lookup_catalog_items with the requested item descriptions.\n"
+                "2. For each MATCHED item, call check_inventory_status as of the Request Date.\n"
+                "3. For each MATCHED item, call evaluate_and_restock with the exact item_name, quantity_needed, request_date, and delivery_deadline.\n"
+                "4. Return a clear JSON/structured summary listing:\n"
+                "   - fulfillable_items: exact item_name and quantity for items ready to fulfill\n"
+                "   - unavailable_items: items that are NOT_IN_CATALOG or CANNOT_MEET_DEADLINE with exact reasons."
+            ))
+
+        @tool
+        def generate_customer_quote(fulfillable_items_json: str, event_context: str) -> str:
+            """
+            Delegate to the quoting specialist to look up similar historical quotes and compute a bulk-discounted quote.
+
+            Args:
+                fulfillable_items_json (str): JSON list of {"item_name": str, "quantity": int} for fulfillable items.
+                event_context (str): Short description of the customer's event/context for historical lookup.
+
+            Returns:
+                str: Itemized quote breakdown including discount_rate and final_total.
+            """
+            return str(self.quoting_agent.run(
+                f"Fulfillable Items JSON: {fulfillable_items_json}\n"
+                f"Context: {event_context}\n\n"
+                "Instructions:\n"
+                "1. Call get_historical_quotes with 1-2 relevant keywords from the items or context.\n"
+                "2. Call calculate_quote with the exact Fulfillable Items JSON.\n"
+                "3. Return the itemized pricing, discount_rate, discount_percent, and final_total."
+            ))
+
+        @tool
+        def finalize_order_sales(fulfillable_items_json: str, request_date: str, discount_rate: float) -> str:
+            """
+            Delegate to the fulfillment specialist to record sales transactions for fulfillable items.
+
+            Args:
+                fulfillable_items_json (str): JSON list of {"item_name": str, "quantity": int} for fulfillable items.
+                request_date (str): Date of request in YYYY-MM-DD format.
+                discount_rate (float): Discount rate fraction from the quote (e.g., 0.10 for 10%).
+
+            Returns:
+                str: Confirmation of recorded sales transactions.
+            """
+            return str(self.fulfillment_agent.run(
+                f"Items JSON: {fulfillable_items_json}\n"
+                f"Request Date: {request_date}\n"
+                f"Discount Rate: {discount_rate}\n\n"
+                "Instructions:\n"
+                "1. Call process_sale with the exact Items JSON, Request Date, and Discount Rate.\n"
+                "2. Return the recorded sales confirmation."
+            ))
+
+        super().__init__(
+            tools=[check_and_prepare_inventory, generate_customer_quote, finalize_order_sales],
+            model=model,
+            name="orchestrator",
+            description="Coordinates Munder Difflin's inventory, quoting, and order fulfillment agents.",
+            max_steps=8,
+        )
+
+    def handle_request(self, request_with_date: str) -> str:
+        """Process a customer inquiry end-to-end and return a customer-facing response."""
+        prompt = (
+            f"Customer Inquiry:\n{request_with_date}\n\n"
+            "Follow these steps strictly:\n"
+            "1. Extract the request date (YYYY-MM-DD), the customer's delivery deadline (convert to YYYY-MM-DD if given), and all requested items & quantities.\n"
+            "2. Call check_and_prepare_inventory to verify catalog matches, stock, and supplier restocking feasibility.\n"
+            "3. If there are fulfillable items:\n"
+            "   a. Call generate_customer_quote with the JSON list of fulfillable items.\n"
+            "   b. Call finalize_order_sales with the same JSON list, the request_date, and the quote's discount_rate.\n"
+            "4. Write a polite, clear, customer-facing response that:\n"
+            "   - Confirms fulfilled items, itemized pricing, any bulk discount applied, and the total price.\n"
+            "   - Transparently explains any items that could not be fulfilled (not carried in catalog or supplier delivery cannot meet the deadline).\n"
+            "   - NEVER exposes internal company cash balances, profit margins, database IDs, or internal system errors."
+        )
+        return str(self.run(prompt))
 
 
 # Run your test scenarios by writing them here. Make sure to keep track of them.
 
 def run_test_scenarios():
-    
+
     print("Initializing Database...")
-    init_database()
+    init_database(db_engine)
     try:
-        quote_requests_sample = pd.read_csv("quote_requests_sample.csv")
+        quote_requests_sample = pd.read_csv(os.path.join(BASE_DIR, "quote_requests_sample.csv"))
         quote_requests_sample["request_date"] = pd.to_datetime(
             quote_requests_sample["request_date"], format="%m/%d/%y", errors="coerce"
         )
@@ -632,12 +1175,9 @@ def run_test_scenarios():
     current_inventory = report["inventory_value"]
 
     ############
-    ############
-    ############
     # INITIALIZE YOUR MULTI AGENT SYSTEM HERE
     ############
-    ############
-    ############
+    orchestrator = MunderDifflinOrchestrator(model)
 
     results = []
     for idx, row in quote_requests_sample.iterrows():
@@ -653,14 +1193,13 @@ def run_test_scenarios():
         request_with_date = f"{row['request']} (Date of request: {request_date})"
 
         ############
-        ############
-        ############
         # USE YOUR MULTI AGENT SYSTEM TO HANDLE THE REQUEST
         ############
-        ############
-        ############
-
-        # response = call_your_multi_agent_system(request_with_date)
+        try:
+            response = orchestrator.handle_request(request_with_date)
+        except Exception as e:
+            response = f"We apologize, we encountered an issue processing your request. Please contact our sales desk for assistance."
+            print(f"ERROR processing request {idx+1}: {e}")
 
         # Update state
         report = generate_financial_report(request_date)
@@ -691,7 +1230,7 @@ def run_test_scenarios():
     print(f"Final Inventory: ${final_report['inventory_value']:.2f}")
 
     # Save results
-    pd.DataFrame(results).to_csv("test_results.csv", index=False)
+    pd.DataFrame(results).to_csv(os.path.join(BASE_DIR, "test_results.csv"), index=False)
     return results
 
 

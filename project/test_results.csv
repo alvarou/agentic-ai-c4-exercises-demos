@@ -1,0 +1,387 @@
+request_id,request_date,cash_balance,inventory_value,response
+1,2025-04-01,45124.7,4875.3,"Dear Customer,
+
+Thank you for your inquiry regarding the paper supplies for your ceremony. We are pleased to confirm that we can fulfill your request for the following items:
+
+1. **Glossy paper:** 200 sheets - $40.00
+2. **Cardstock (white):** 100 sheets - $15.00
+3. **Colored paper (assorted colors):** 100 sheets - $10.00
+
+**Total Sale Revenue:** $65.00  
+**Discount Rate:** 5%  
+**Discount Amount:** $3.25  
+
+**Final Total:** $61.75  
+
+All items will be delivered by the requested date of April 15, 2025.
+
+Thank you for choosing us for your supplies! If you have any further questions or requests, please feel free to reach out.
+
+Best regards,
+Your Company Team"
+2,2025-04-03,45080.7,4905.3,"Dear Customer,
+
+Thank you for your order! We are pleased to inform you that we can fulfill the following items for your parade:
+
+1. **Poster paper**: 500 sheets at $0.25 each, totaling **$125.00**
+2. **Party streamers**: 300 rolls at $0.05 each, totaling **$15.00**
+
+**Subtotal**: $140.00  
+**Discount Rate**: 10%  
+**Discount Amount**: $14.00  
+**Final Total**: $126.00
+
+We regret to inform you that **balloons** could not be fulfilled as they are not carried in Munder Difflin's catalog.
+
+Your order has been successfully recorded, and the supplies will be delivered by April 15, 2025.
+
+Thank you for choosing us for your parade supplies!
+
+Best regards,
+Your Company"
+3,2025-04-04,45078.55,4907.45,"Dear Customer,
+
+Thank you for your order! We have successfully processed your request for the following items:
+
+1. **A4 Paper**:
+   - Quantity: 10,000
+   - Unit Price: $0.05
+   - Line Total: $500.00
+
+2. **Poster Paper**:
+   - Quantity: 5,000
+   - Unit Price: $0.25
+   - Line Total: $1,250.00
+
+3. **Standard Copy Paper**:
+   - Quantity: 500
+   - Unit Price: $0.04
+   - Line Total: $20.00
+
+**Summary**:
+- Total Units: 15,500
+- Subtotal: $1,770.00
+- Discount Rate: 15%
+- Discount Amount: $265.50
+- **Final Total: $1,504.50**
+ 
+All items are available and will be delivered by April 15, 2025, in time for your conference.
+
+If you have any further questions or need assistance, feel free to reach out.
+
+Best regards,
+[Your Company Name]"
+4,2025-04-05,45115.6,4870.4,"Dear Customer,
+
+We are pleased to confirm your order for the following items:
+
+- **Cardstock**: 500 sheets at $0.15 each, totaling $75.00  
+- **A4 Paper**: 250 sheets at $0.05 each, totaling $12.50  
+
+**Subtotal**: $87.50  
+**Discount (10%)**: -$8.75  
+**Final Total**: $78.75  
+
+Your order will be delivered by April 15, 2025. Thank you for choosing us for your reception needs!
+
+If you have any further questions or require assistance, please feel free to reach out.
+
+Best regards,
+[Your Company Name]"
+5,2025-04-05,45167.8,4818.2,"Dear Customer,
+
+Thank you for your order! We are pleased to confirm that we can fulfill your request for:
+
+- **Colored paper**: 500 sheets @ $0.1/sheet, Total: $50.0
+- **Cardstock**: 300 sheets @ $0.15/sheet, Total: $45.0
+- **Decorative washi tape**: 200 rolls @ $0.2/roll, Total: $40.0
+
+### Summary:
+- **Subtotal**: $135.0
+- **Discount (10%)**: -$13.5
+- **Final Total**: $121.5
+
+Your items will be delivered by **April 15, 2025**, ahead of your upcoming party. Thank you for choosing us, and we look forward to serving you again!
+
+Best regards,
+[Your Company Name]"
+6,2025-04-06,45153.100000000006,4825.2,"Dear Customer,
+
+Thank you for your order! We are pleased to confirm that we have successfully fulfilled your request for:
+
+- **500 sheets of Colorful Construction Paper**: $35.00
+- **300 sheets of White Printer Paper**: $12.00
+- **200 sheets of Cardstock (in various colors)**: $30.00
+
+**Bulk Discount Applied**: 10% 
+
+**Final Total**: $69.30
+
+Your order will be delivered by April 15, 2025, for your upcoming assembly.
+
+If you have any further questions or need additional assistance, feel free to reach out.
+
+Best regards!"
+7,2025-04-07,45462.5,4515.8,"Dear Customer,
+
+Thank you for your order of various paper supplies for your upcoming exhibition. We are pleased to confirm the following fulfilled items:
+
+1. **Glossy paper**: 500 sheets - $100.00
+2. **Matte paper**: 1000 sheets - $180.00
+3. **Large poster paper (24"" x 36"")**: 300 sheets - $300.00
+4. **250 gsm cardstock**: 200 sheets - $60.00
+
+**Total before discount**: $640.00
+**Discount (15%)**: $96.00
+**Final Total**: $544.00
+
+Your order has been successfully recorded with the transaction details available upon request. 
+
+Thank you for choosing us, and we look forward to serving you at your exhibition!
+
+Best Regards,
+[Your Company Name]"
+8,2025-04-07,45355.3,4515.0,"Dear Valued Customer,
+
+We are pleased to confirm your large order for paper supplies in preparation for your upcoming ceremony. Below are the details of your order:
+
+**Fulfilled Items:**
+- Glossy paper (500 units): $100.00 
+- Matte paper (1000 units): $180.00 
+- Colored paper (2000 units): $200.00 
+- Recycled paper (3000 units): $240.00 
+
+**Discount Information:**
+- Discount Rate: 15% 
+- Discount Amount: $108.00 
+
+**Final Total:** $612.00 
+
+Your order has been confirmed and recorded successfully. Thank you for choosing us for your needs, and we look forward to serving you again!
+
+Best regards,
+[Your Company Name]"
+9,2025-04-07,45325.9,4544.400000000001,"Dear Customer,
+
+Thank you for your order placed on April 7, 2025. We are pleased to confirm the following items have been fulfilled:
+
+1. **A4 White Printer Paper**: 200 sheets - $10.00
+2. **A3 Glossy Paper**: 100 sheets - $20.00
+
+**Total Before Discount**: $30.00
+**Applied Discount**: 5% ($1.50)
+**Final Total**: $28.50
+
+Unfortunately, we could not fulfill your request for **100% Recycled Kraft Paper Envelopes** due to insufficient stock. The supplier's restock will not arrive by your requested delivery date of April 10, 2025.
+
+We appreciate your understanding. If there is anything else we can assist you with, please let us know.
+
+Best regards,
+Your Company"
+13,2025-04-08,45325.9,4544.400000000001,"Dear Customer,
+
+Thank you for your inquiry regarding the order for your upcoming gathering. Unfortunately, we are unable to fulfill your request for the following items:
+
+1. **A4 Printing Paper**: You requested 500 sheets, but we currently have only 235 sheets available. Additionally, our supplier restock is scheduled to arrive on April 12, 2025, which is after your requested delivery date of April 10, 2025.
+
+2. **Cardstock**: You requested 200 sheets, but we currently have only 100 sheets available. Similar to the A4 paper, our supplier restock for cardstock is also scheduled to arrive on April 12, 2025.
+
+We apologize for any inconvenience this may cause. If you would like to modify your order or if there's anything else we can assist you with, please let us know.
+
+Best regards,
+[Your Company]"
+12,2025-04-08,45318.700000000004,4546.400000000001,"Dear Customer,
+
+Thank you for your order of supplies for your upcoming party! We are pleased to confirm the fulfillment of your items:
+
+- **Standard copy paper (500 sheets)**: $20.00 (Discounted Price: $18.00)
+- **Paper napkins (100 sheets)**: $2.00 (Discounted Price: $1.80)
+- **Cardstock (200 sheets)**: $30.00 (Discounted Price: $27.00)
+
+**Bulk Discount Applied:** 10% ($5.20)
+
+**Final Total:** $46.80
+
+Your supplies will be delivered by April 15, 2025. 
+
+Thank you for choosing us for your event needs!
+
+Best regards,
+Your Company"
+10,2025-04-08,45333.6,4517.0,"Dear Customer,
+
+Thank you for your order of 500 sheets of high-quality glossy paper and 300 sheets of sturdy cardstock for your upcoming show.
+
+We are pleased to confirm that both items are available and have been successfully ordered:
+- **Glossy Paper**: $100.00  (after discount: $90.00)
+- **Cardstock**: $45.00  (after discount: $40.50)
+
+**Bulk Discount**: 10% 
+- **Total Discount Amount**: $14.50
+- **Final Total**: $130.50
+
+Your order will be delivered by April 15, 2025. 
+
+Thank you for choosing us for your needs. If you have any further questions or require assistance, please feel free to reach out.
+
+Best regards,
+
+[Your Company Name]"
+11,2025-04-08,45333.6,4517.0,"Dear Customer,
+
+Thank you for your order! We are pleased to confirm that we can fulfill your request for the following items for your exhibition:
+
+- **Matte paper (300 sheets)**: Unit Price = $0.18, Line Total = $54.00
+- **Glossy paper (500 sheets)**: Unit Price = $0.20, Line Total = $100.00
+
+**Subtotal**: $154.00  
+**Discount (10%)**: $15.40  
+**Final Total**: $138.60  
+
+Your order will be processed and delivered by April 15, 2025, as requested. 
+
+Thank you for choosing us for your printing needs!
+
+Best regards,
+[Your Company Name]"
+14,2025-04-09,45303.899999999994,4539.2,"Dear Customer,
+
+Thank you for your inquiry regarding the large order for high-quality paper supplies for your upcoming performance. 
+
+We are pleased to confirm that we can fulfill your order for:
+- **Cardstock** (500 sheets) at a total price of **$67.50** after a 10% discount has been applied ($7.50 off the original price of $75.00).
+
+Unfortunately, we are unable to fulfill the following items:
+- **A4 Paper**: We currently have only 235 sheets available while you requested 5000 sheets. Additionally, restock is expected on April 16, 2025, which is after your required delivery date of April 15, 2025.
+- **Poster Paper**: We only have 100 sheets available against your request of 2000 sheets. Similar to the A4 paper, restock will not arrive by your deadline.
+
+If you wish to adjust your order or require further assistance, please let us know.
+
+Thank you for your understanding!
+
+Best regards,"
+15,2025-04-12,45303.899999999994,4539.2,"Dear Customer,
+
+Thank you for your inquiry about placing a large order for high-quality paper supplies for your upcoming demonstration. I regret to inform you that we are unable to fulfill your entire request at this time. 
+
+Here is a summary of your requested items:
+- **10,000 sheets of A4 white paper**: Unfortunately, we have only 235 sheets available, and our supplier's restock will not arrive until April 19, 2025, which is after your required delivery date.
+- **5,000 sheets of A3 colored paper (assorted colors)**: We only have 100 sheets in stock, with restock arriving on the same date (April 19, 2025).
+- **500 reams of cardboard for signage**: This item is not currently carried in our catalog.
+
+Given these circumstances, we cannot fulfill your order as requested by April 15, 2025. If you wish, we can check for alternatives or smaller quantities that may be available sooner. 
+
+Please let us know how you would like to proceed.
+
+Best regards,
+[Your Name] 
+[Your Position] 
+[Your Contact Information] 
+[Your Company]"
+16,2025-04-13,45393.899999999994,4439.2,"Dear Customer,
+
+Thank you for your inquiry regarding the order for your assembly event supplies. We were able to fulfill part of your request as follows:
+
+- **Item:** Large poster paper (24x36 inches)  
+  **Quantity:** 100  
+  **Unit Price:** $1.00  
+  **Line Total:** $100.00  
+
+**Bulk Discount Applied:** 10%  
+**Discount Amount:** $10.00  
+**Final Total:** $90.00  
+
+Unfortunately, we could not fulfill the following items due to insufficient stock, and the supplier's restock would arrive after the requested delivery date of April 15, 2025:
+- A4 printer paper (Requested: 500, Available: 235)
+- Colorful construction paper (Requested: 200, Available: 100)
+
+We appreciate your understanding and look forward to assisting you further. Your transaction ID for the fulfilled items is 85.
+
+Best regards,
+[Your Company Name]"
+17,2025-04-14,45443.899999999994,4389.2,"Dear Customer,
+
+Thank you for your inquiry and order placement for the paper supplies for your upcoming reception.
+
+We are pleased to confirm that the following items have been fulfilled and will be included in your order:
+- 500 Paper plates (biodegradable) at a total price of $50.00
+- 2000 Paper napkins (white) at a total price of $40.00  
+- **Total for available items:** $90.00
+
+However, we regret to inform you that we could not fulfill the following items due to insufficient stock:
+- **1000 sheets of A4 white printer paper:** Only 235 sheets are available.
+- **1000 paper cups (biodegradable):** Currently out of stock with no expected delivery before your request deadline.
+
+Due to our bulk discount policy, a 15% discount amounting to $21.00 has been applied to the total order, bringing your final total to **$119.00**.
+
+We appreciate your understanding regarding the unavailable items and are ready to assist you with any alternative requests or future queries you might have.
+
+Thank you for choosing us!
+
+Best regards,
+Your Company Name"
+18,2025-04-14,45443.899999999994,4389.2,"Dear Customer,
+
+Thank you for your inquiry regarding the paper supplies for your upcoming ceremony. 
+
+Unfortunately, we were unable to fulfill your order as all requested items are currently unavailable. 
+
+- **High-quality white cardstock:** Needed 500 sheets, but we have only 248 available. Additionally, our supplier restock will not arrive until April 18, 2025, which is after your requested delivery date of April 15, 2025.
+
+- **Standard printing paper:** Needed 1000 sheets, but we have only 100 available, with the same supplier restock delay.
+
+- **Colored paper:** Needed 200 sheets, but we also have only 100 available, with the supplier restocking after your deadline.
+
+We apologize for any inconvenience this may cause and encourage you to consider alternative items or to place an order for a later date when we have sufficient stock available.
+
+Please feel free to reach out if you have any further questions or if there’s anything else we can assist you with.
+
+Best regards,
+
+[Your Company Name] Customer Support"
+19,2025-04-15,45451.1,4366.999999999999,"Dear Customer,
+
+Thank you for your order of paper supplies for your upcoming exhibition. We are pleased to confirm that we can fulfill your request for:
+
+- 1000 sheets of Cardstock (Assorted Colors)
+
+**Pricing Breakdown:**
+- **Item:** Cardstock for 1000 units at $0.15 each
+- **Subtotal:** $150.00
+- **Discount Rate:** 10% 
+- **Discount Amount:** $15.00 
+- **Final Total:** $135.00
+
+Unfortunately, we were unable to fulfill the following items due to insufficient stock:
+- **A4 Glossy Paper:** 2000 sheets needed; only 100 available. 
+- **A3 Matte Paper:** 1500 sheets needed; only 100 available. 
+Both items are expected to restock on April 22, 2025, which is after your required delivery date of April 20, 2025.
+
+Your order has been successfully recorded with Transaction ID: 89. We appreciate your understanding, and we hope to serve you again in the future.
+
+Thank you!
+
+Best regards,
+[Your Company Name]"
+20,2025-04-17,45436.1,4381.999999999999,"Dear Customer,
+
+Thank you for your order inquiry! We are pleased to confirm that we can fulfill your request for the following items:
+
+- **Flyers**: 5000 units at $750.00  
+- **Poster Paper**: 2000 units at $500.00  
+
+**Itemized Pricing:**  
+- Flyers: $750.00  
+- Poster Paper: $500.00  
+
+**Discount Rate:** 15%  
+**Discount Amount:** $187.50  
+**Final Total:** $1062.50  
+
+Unfortunately, we are unable to fulfill the request for **tickets** as this item is not carried in our catalog.
+
+Your order is scheduled for delivery by May 15, 2025. 
+
+Thank you for choosing us for your concert supplies! Please let us know if you need any further assistance.
+
+Best regards,"

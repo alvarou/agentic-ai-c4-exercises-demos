@@ -1,0 +1,49 @@
+Munder Difflin Multi-Agent System — Design Notes & Evaluation
+==============================================================
+
+1. Architecture Summary
+-----------------------
+The system is implemented in `project/project_starter.py` using `smolagents` (`ToolCallingAgent` + `OpenAIServerModel` with `gpt-4o-mini`) and stays within the 5-agent limit by using 4 specialized agents:
+
+1. MunderDifflinOrchestrator (`orchestrator`):
+   - Parses incoming customer requests (items, quantities, request date, and delivery deadline).
+   - Coordinates the three specialist agents via `@tool` wrappers (`check_and_prepare_inventory`, `generate_customer_quote`, `finalize_order_sales`).
+   - Synthesizes a polite, customer-facing response that confirms fulfilled items/pricing and transparently explains any unfulfillable items without exposing internal cash balances, margins, or database IDs.
+
+2. InventoryRestockAgent (`inventory_agent`):
+   - `lookup_catalog_items`: Maps informal customer phrasing (e.g., "A4 glossy paper", "poster boards (24\" x 36\")", "100% recycled kraft paper envelopes") to exact `paper_supplies` catalog names using exact matching, curated aliases, and token-overlap scoring, while flagging non-catalog items (e.g., balloons, tickets, cardboard) as `NOT_IN_CATALOG`.
+   - `check_inventory_status`: Checks net stock as of `request_date` and compares against `min_stock_level`.
+   - `evaluate_and_restock`: Checks whether current stock covers the requested quantity; if short, computes supplier delivery date via `get_supplier_delivery_date()` and available cash via `get_cash_balance()`, placing a `stock_orders` transaction only if delivery arrives on or before the customer's deadline and funds are sufficient. Also ensures newly stocked catalog items are registered in the `inventory` table so `generate_financial_report()` values them accurately.
+
+3. QuotingAgent (`quoting_agent`):
+   - `get_historical_quotes`: Queries `search_quote_history()` (filtering out `-1` error rows in `quotes.csv`) for pricing context.
+   - `calculate_quote`: Computes deterministic itemized totals from `paper_supplies` and applies tiered bulk discounts:
+     * >= 2,000 units or >= $500 subtotal: 15% discount
+     * >= 500 units or >= $100 subtotal: 10% discount
+     * >= 200 units or >= $50 subtotal: 5% discount
+     * Otherwise: 0% discount
+
+4. FulfillmentAgent (`fulfillment_agent`):
+   - `process_sale`: Verifies stock availability as of `request_date` (preventing negative stock), computes discounted line revenue, and records `sales` transactions via `create_transaction()` using normalized `YYYY-MM-DD` dates.
+
+2. Key Implementation Safeguards
+--------------------------------
+- Date normalization (`YYYY-MM-DD`): Ensures SQLite string comparisons (`transaction_date <= :as_of_date`) in `generate_financial_report()` and `get_stock_level()` include same-day transactions.
+- Path resolution (`BASE_DIR`): Resolves CSV and SQLite paths relative to `project_starter.py` so the script runs cleanly from either the repository root or `project/`.
+- Deterministic arithmetic in tools: All pricing, discount calculations, stock checks, and transaction inserts happen in Python `@tool` functions rather than LLM free-text math.
+
+3. Evaluation Results (`test_results.csv`)
+------------------------------------------
+Running `run_test_scenarios()` across all 20 chronological requests in `quote_requests_sample.csv` completed with zero unhandled errors:
+- Initial State (2025-04-01): Cash = $45,059.70 | Inventory Value = $4,940.30
+- Final State (2025-04-17):   Cash = $45,436.10 | Inventory Value = $4,382.00
+- Database Activity: 40 `sales` transactions ($55,458.60 total including the $50,000.00 initial cash seed = $5,458.60 in customer sales) and 54 `stock_orders` transactions ($10,022.50 total including initial inventory).
+- Edge-Case Handling:
+  * Non-catalog items (e.g., balloons in Request #2, cardboard in Request #15, tickets in Request #20) were cleanly excluded while fulfillable items in the same order were quoted and sold.
+  * Tight-deadline out-of-stock requests (e.g., Request #13 and #18, where supplier restock lead times exceeded the customer deadline) were declined with clear explanations rather than creating impossible orders.
+
+4. Future Improvements
+----------------------
+- Unit normalization: Support explicit conversion factors when customers request reams/boxes/packs vs. individual sheets, paired with customer clarification prompts.
+- Semantic catalog matching: Use embeddings or structured LLM extraction backed by the full catalog list to handle novel product synonyms without manual alias updates.
+- Automated test suite: Add pytest unit and integration tests for edge cases (insufficient cash, boundary delivery dates, and multi-item partial fulfillment).
